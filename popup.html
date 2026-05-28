@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <style>
+        body { width: 260px; min-height: 200px; margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; background: #0d1117; color: #e6edf3; }
+        .container { padding: 12px; }
+        .header { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #1f2a36; }
+        .logo { width: 20px; height: 20px; background: #5865F2; border-radius: 5px; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 10px; }
+        .title { font-weight: 600; font-size: 14px; }
+        .section { margin-bottom: 10px; }
+        .section-title { font-size: 10px; color: #9db2c7; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+        .current-site { padding: 6px 10px; background: #0f141b; border: 1px solid #1f2a36; border-radius: 6px; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+        .site-indicator { width: 6px; height: 6px; border-radius: 50%; background: #5865F2; }
+        .site-indicator.unsupported { background: #6c757d; }
+        .setting-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; }
+        .setting-label { font-size: 12px; color: #e6edf3; }
+        .toggle { width: 36px; height: 18px; background: #1f2a36; border-radius: 9px; position: relative; cursor: pointer; border: none; outline: none; transition: background 0.2s ease; flex-shrink: 0; }
+        .toggle.active { background: #5865F2; }
+        .toggle::after { content: ''; position: absolute; width: 14px; height: 14px; background: white; border-radius: 50%; top: 2px; left: 2px; transition: transform 0.2s ease; }
+        .toggle.active::after { transform: translateX(18px); }
+        .action-btn { width: 100%; padding: 8px; background: #5865F2; color: white; border: none; border-radius: 5px; font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.15s ease; margin-bottom: 6px; }
+        .action-btn:hover { background: #4752C4; }
+        .action-btn.secondary { background: #0f141b; border: 1px solid #1f2a36; color: #e6edf3; }
+        .action-btn.secondary:hover { background: #1f2a36; }
+        .action-btn.disabled { opacity: 0.5; pointer-events: none; }
+        .unsupported-message { text-align: center; color: #9db2c7; font-size: 11px; padding: 12px; background: #0f141b; border: 1px solid #1f2a36; border-radius: 6px; line-height: 1.4; }
+        .keybind-hint { background: #0f141b; border: 1px solid #1f2a36; border-radius: 5px; padding: 6px; font-size: 10px; color: #9db2c7; text-align: center; line-height: 1.4; }
+        .keybind-hint code { background: #1f2a36; padding: 1px 3px; border-radius: 2px; font-family: monospace; color: #e6edf3; font-size: 9px; }
+        .keybind-hint .shortcut-title { color: #e6edf3; font-weight: 500; margin-bottom: 3px; font-size: 10px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="logo">Q</div>
+        <div class="title">Chat Queue</div>
+    </div>
+
+    <div id="supported-content">
+        <div class="section">
+            <div class="section-title">Current Page</div>
+            <div class="current-site">
+                <div class="site-indicator" id="site-indicator"></div>
+                <span id="current-site-text">Detecting...</span>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Quick Actions</div>
+            <button class="action-btn" id="toggle-panel-btn">Show/Hide Panel</button>
+            <button class="action-btn secondary" id="clear-queue-btn">Clear Queue</button>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Panel</div>
+            <div class="setting-row">
+                <span class="setting-label">Show by Default</span>
+                <button class="toggle" id="default-visible-toggle"></button>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Sites</div>
+            <div class="setting-row">
+                <span class="setting-label">z.ai</span>
+                <button class="toggle active" id="zai-toggle"></button>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">ChatGPT</span>
+                <button class="toggle active" id="chatgpt-toggle"></button>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">Claude</span>
+                <button class="toggle active" id="claude-toggle"></button>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">Copilot</span>
+                <button class="toggle active" id="copilot-toggle"></button>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">DeepSeek</span>
+                <button class="toggle active" id="deepseek-toggle"></button>
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">Qwen</span>
+                <button class="toggle active" id="qwen-toggle"></button>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="keybind-hint">
+                <div class="shortcut-title">Shortcut</div>
+                <code>Ctrl+Shift+Q</code> to toggle panel
+            </div>
+        </div>
+    </div>
+
+    <div id="unsupported-content" class="unsupported-message" style="display: none;">
+        <p>Chat Queue is not available on this page.</p>
+        <p>Visit z.ai, ChatGPT, Claude, DeepSeek, Qwen, or Copilot to use the extension.</p>
+    </div>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
