@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Chat Queue for z.ai, Claude, ChatGPT, DeepSeek & Qwen",
-  "description": "Queue and bulk add prompts while AI is responding. Auto-sends when done. Works with z.ai, Claude, ChatGPT, DeepSeek, Qwen & Copilot.",
-  "version": "1.3.0",
+  "name": "Chat Queue – z.ai, Claude, ChatGPT, DeepSeek, Qwen, Gemini & AI Studio",
+  "description": "Queue and bulk add prompts while AI is responding. Auto-sends when done. Works with 8 AI chat platforms.",
+  "version": "1.4.0",
   "permissions": ["storage", "tabs"],
   "host_permissions": [
     "https://*.space.chatglm.site/*",
@@ -14,7 +14,9 @@
     "https://copilot.microsoft.com/*",
     "https://chat.deepseek.com/*",
     "https://deepseek.com/*",
-    "https://qwen.ai/*"
+    "https://qwen.ai/*",
+    "https://gemini.google.com/*",
+    "https://aistudio.google.com/*"
   ],
   "icons": {
     "16": "icons/icon16.png",
@@ -37,7 +39,9 @@
         "https://copilot.microsoft.com/*",
         "https://chat.deepseek.com/*",
         "https://deepseek.com/*",
-        "https://qwen.ai/*"
+        "https://qwen.ai/*",
+        "https://gemini.google.com/*",
+        "https://aistudio.google.com/*"
       ],
       "js": ["content.js"],
       "css": ["ui.css"],
@@ -70,7 +74,9 @@
         "https://copilot.microsoft.com/*",
         "https://chat.deepseek.com/*",
         "https://deepseek.com/*",
-        "https://qwen.ai/*"
+        "https://qwen.ai/*",
+        "https://gemini.google.com/*",
+        "https://aistudio.google.com/*"
       ]
     }
   ]

@@ -1,4 +1,4 @@
-/* Chat Queue v1.3.0 – z.ai, Claude, ChatGPT, DeepSeek, Qwen & Copilot */
+/* Chat Queue v1.4.0 – z.ai, Claude, ChatGPT, DeepSeek, Qwen, Gemini, AI Studio & Copilot */
 
 const DEBUG = false;
 const log = (...args) => DEBUG && console.log("[CQ]", ...args);
@@ -32,7 +32,9 @@ const appState={
         claudeEnabled: true,
         copilotEnabled: true,
         deepseekEnabled: true,
-        qwenEnabled: true
+        qwenEnabled: true,
+        geminiEnabled: true,
+        aistudioEnabled: true
     }
 };
 
@@ -59,7 +61,9 @@ async function loadSettings(){
         claudeEnabled: true,
         copilotEnabled: true,
         deepseekEnabled: true,
-        qwenEnabled: true
+        qwenEnabled: true,
+        geminiEnabled: true,
+        aistudioEnabled: true
     });
     appState.panelVisible = appState.settings.defaultVisible;
 
@@ -105,6 +109,8 @@ function isEnabledForCurrentSite() {
     if (h.includes("copilot.microsoft.com")) return appState.settings.copilotEnabled;
     if (h.includes("deepseek.com")) return appState.settings.deepseekEnabled;
     if (h.includes("qwen.ai")) return appState.settings.qwenEnabled;
+    if (h.includes("gemini.google.com")) return appState.settings.geminiEnabled;
+    if (h.includes("aistudio.google.com")) return appState.settings.aistudioEnabled;
     return false;
 }
 
@@ -156,6 +162,26 @@ const baseAdapter = {
                 el.innerHTML = `<p>${txt}</p>`;
                 el.dispatchEvent(new InputEvent('input', { bubbles: true }));
             }
+        } else if(el.classList.contains('ql-editor')) {
+            // Quill editor (Gemini)
+            try {
+                const container = el.closest('.ql-container');
+                if(container && container.__quill){
+                    container.__quill.setText('');
+                    container.__quill.insertText(0, txt);
+                } else {
+                    el.innerHTML = '';
+                    const success = document.execCommand('insertText', false, txt);
+                    if(!success) el.innerHTML = `<p>${txt}</p>`;
+                }
+            } catch(e) {
+                el.innerHTML = `<p>${txt}</p>`;
+            }
+            el.dispatchEvent(new InputEvent('input', { bubbles:true, cancelable:true, inputType:'insertText', data:txt }));
+            el.dispatchEvent(new Event('input', { bubbles:true }));
+            el.dispatchEvent(new Event('change', { bubbles:true }));
+            el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles:true }));
+            el.dispatchEvent(new CompositionEvent('compositionend', { bubbles:true, data:txt }));
         } else {
             try{ el.focus(); document.execCommand('selectAll', false, null); document.execCommand('insertText', false, txt); } catch {
                 el.textContent = txt;
@@ -169,6 +195,11 @@ const baseAdapter = {
         if(!el) return "";
         if(el.tagName==="TEXTAREA") return el.value || "";
         if(el.classList.contains('ProseMirror')) {
+            const paragraphs = el.querySelectorAll('p');
+            if(paragraphs.length > 0) return Array.from(paragraphs).map(p => p.textContent||'').join('\n').trim();
+            return el.textContent || "";
+        }
+        if(el.classList.contains('ql-editor')) {
             const paragraphs = el.querySelectorAll('p');
             if(paragraphs.length > 0) return Array.from(paragraphs).map(p => p.textContent||'').join('\n').trim();
             return el.textContent || "";
@@ -335,6 +366,107 @@ const claude = {
     }
 };
 
+/* ========= Gemini Adapter ========= */
+const gemini = {
+    ...baseAdapter,
+    name:"gemini",
+    programmaticInput: false,
+
+    getComposer(){
+        const sels=['rich-textarea .ql-editor','.ql-editor[contenteditable="true"]','rich-textarea div[contenteditable="true"]','div[contenteditable="true"][aria-label*="prompt"]'];
+        for(const s of sels){ try{ const el=document.querySelector(s); if(el&&el.offsetParent!==null) return el; }catch(e){} }
+        return null;
+    },
+    clickSend(){
+        const sels=['button[aria-label="Send message"]','button[aria-label*="Send"]','.send-button','button.mdc-icon-button[aria-label*="Send"]'];
+        for(const s of sels){
+            const b=document.querySelector(s);
+            if(b&&!b.disabled&&b.offsetParent!==null&&b.getAttribute('aria-disabled')!=='true'){ b.click(); return true; }
+        }
+        return false;
+    },
+    watch(){
+        const update=()=>{
+            let on=false; let reason="none";
+            const stopSelectors=['button[aria-label="Stop generating"]','button[aria-label*="Stop"]'];
+            for(const sel of stopSelectors){ try{ const stop=document.querySelector(sel); if(stop&&stop.offsetParent!==null){ on=true; reason=`stop: ${sel}`; break; } }catch(e){} }
+            if(!on){
+                const spinners=document.querySelectorAll('mat-spinner, mat-progress-spinner');
+                for(const sp of spinners){ try{ if(sp.offsetParent!==null){ on=true; reason="mat-spinner"; break; } }catch(e){} }
+            }
+            if(!on){
+                const thinking=document.querySelectorAll('[class*="thinking"], [class*="generating"], [class*="loading"]');
+                for(const t of thinking){ try{ if(t.offsetParent!==null){ const cs=getComputedStyle(t); if(cs.opacity!=='0'&&cs.display!=='none'){ on=true; reason="thinking-element"; break; } } }catch(e){} }
+            }
+            const prevState=genState.is();
+            if(on!==prevState) log(`Gemini gen: ${prevState}->${on} (${reason})`);
+            genState.set(on);
+        };
+        update();
+        const mo=new MutationObserver(update);
+        mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["aria-label","disabled","class","style","hidden"]});
+    }
+};
+
+/* ========= AI Studio Adapter ========= */
+const aistudio = {
+    ...baseAdapter,
+    name:"aistudio",
+    programmaticInput: false,
+
+    getComposer(){
+        const sels=['textarea[aria-label*="prompt"]','textarea[aria-label*="Type something"]','mat-form-field textarea','textarea[placeholder*="prompt"]','textarea'];
+        for(const s of sels){ try{ const el=document.querySelector(s); if(el&&el.offsetParent!==null) return el; }catch(e){} }
+        return null;
+    },
+    setText(txt){
+        const el=this.getComposer(); if(!el) return false;
+        this.programmaticInput=true; this.focus(el);
+        if(el.tagName==="TEXTAREA"){
+            const nativeSetter=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value')?.set;
+            if(nativeSetter) nativeSetter.call(el,txt); else el.value=txt;
+            el.dispatchEvent(new Event('input',{bubbles:true}));
+            el.dispatchEvent(new Event('change',{bubbles:true}));
+        } else {
+            try{ el.focus(); document.execCommand('selectAll',false,null); document.execCommand('insertText',false,txt); } catch { el.textContent=txt; }
+            el.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:'insertText',data:txt}));
+        }
+        setTimeout(()=>{this.programmaticInput=false;},100);
+        return true;
+    },
+    getText(){ const el=this.getComposer(); if(!el) return ""; return el.value||""; },
+    clear(){ this.programmaticInput=true; this.setText(""); setTimeout(()=>{this.programmaticInput=false;},100); },
+    clickSend(){
+        const sels=['button[aria-label*="Run"]','button[aria-label*="Send"]','button.run-button','button[type="submit"]'];
+        for(const s of sels){
+            const b=document.querySelector(s);
+            if(b&&!b.disabled&&b.offsetParent!==null&&b.getAttribute('aria-disabled')!=='true'){ b.click(); return true; }
+        }
+        return false;
+    },
+    watch(){
+        const update=()=>{
+            let on=false; let reason="none";
+            const stopSelectors=['button[aria-label*="Stop"]','button[aria-label*="Cancel"]'];
+            for(const sel of stopSelectors){ try{ const stop=document.querySelector(sel); if(stop&&stop.offsetParent!==null){ on=true; reason=`stop: ${sel}`; break; } }catch(e){} }
+            if(!on){
+                const spinners=document.querySelectorAll('mat-spinner, mat-progress-spinner');
+                for(const sp of spinners){ try{ if(sp.offsetParent!==null){ on=true; reason="mat-spinner"; break; } }catch(e){} }
+            }
+            if(!on){
+                const bars=document.querySelectorAll('mat-progress-bar[mode="indeterminate"]');
+                for(const bar of bars){ try{ if(bar.offsetParent!==null){ on=true; reason="progress-bar"; break; } }catch(e){} }
+            }
+            const prevState=genState.is();
+            if(on!==prevState) log(`AI Studio gen: ${prevState}->${on} (${reason})`);
+            genState.set(on);
+        };
+        update();
+        const mo=new MutationObserver(update);
+        mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["aria-label","disabled","class","style","mode"]});
+    }
+};
+
 /* ========= Qwen Adapter ========= */
 const qwen = {
     ...baseAdapter,
@@ -467,6 +599,8 @@ function adapter(){
     if(h.includes("space.chatglm.site")||h.includes("z.ai")) return zai;
     if(h.includes("chat.openai.com")||h.includes("chatgpt.com")) return chatgpt;
     if(h.includes("claude.ai")) return claude;
+    if(h.includes("gemini.google.com")) return gemini;
+    if(h.includes("aistudio.google.com")) return aistudio;
     if(h.includes("copilot.microsoft.com")) return copilot;
     if(h.includes("deepseek.com")) return deepseek;
     if(h.includes("qwen.ai")) return qwen;
@@ -793,7 +927,7 @@ function startLoop(){
     const ad=adapter(); if(!ad) return;
     await loadSettings();
     if(!isEnabledForCurrentSite()){ log("Chat Queue disabled for this site"); return; }
-    log(`Chat Queue v1.2.0 initializing for ${ad.name}`);
+    log(`Chat Queue v1.4.0 initializing for ${ad.name}`);
     buildUI(); await load();
     setupSettingsListener(); setupNavigationWatcher();
     ad.watch(); bindKeys(); startLoop();

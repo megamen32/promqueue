@@ -1,4 +1,5 @@
 # 🚀 PrompQueue - Chat Queue for AI
+🟦 z.ai · 🟠 Claude · 🟢 ChatGPT · 🔵 DeepSeek · 🟣 Qwen · 🔴 Gemini · 🟡 AI Studio · ⚪ Copilot
 
 > A powerful Chrome extension that lets you queue and bulk-add prompts across multiple AI platforms while they're still responding. Auto-sends when ready. **Now with z.ai, DeepSeek, Qwen, and more!**
 

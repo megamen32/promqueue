@@ -11,7 +11,9 @@ class PopupManager {
             claudeEnabled: true,
             copilotEnabled: true,
             deepseekEnabled: true,
-            qwenEnabled: true
+            qwenEnabled: true,
+            geminiEnabled: true,
+            aistudioEnabled: true
         };
         this.init();
     }
@@ -85,6 +87,14 @@ class PopupManager {
             this.settings.qwenEnabled = !this.settings.qwenEnabled;
             this.saveSettings(); this.updateUI();
         });
+        document.getElementById('gemini-toggle').addEventListener('click', () => {
+            this.settings.geminiEnabled = !this.settings.geminiEnabled;
+            this.saveSettings(); this.updateUI();
+        });
+        document.getElementById('aistudio-toggle').addEventListener('click', () => {
+            this.settings.aistudioEnabled = !this.settings.aistudioEnabled;
+            this.saveSettings(); this.updateUI();
+        });
         document.getElementById('toggle-panel-btn').addEventListener('click', () => this.togglePanel());
         document.getElementById('clear-queue-btn').addEventListener('click', () => this.clearQueue());
     }
@@ -99,7 +109,7 @@ class PopupManager {
             supportedContent.style.display = 'block';
             unsupportedContent.style.display = 'none';
             siteIndicator.className = 'site-indicator';
-            const siteNames = { zai: 'z.ai Chat', chatgpt: 'ChatGPT', claude: 'Claude AI', copilot: 'Microsoft Copilot', deepseek: 'DeepSeek', qwen: 'Qwen' };
+            const siteNames = { zai: 'z.ai Chat', chatgpt: 'ChatGPT', claude: 'Claude AI', copilot: 'Microsoft Copilot', deepseek: 'DeepSeek', qwen: 'Qwen', gemini: 'Gemini', aistudio: 'AI Studio' };
             siteText.textContent = siteNames[this.currentSite] || 'Unknown';
         } else {
             supportedContent.style.display = 'none';
@@ -115,6 +125,8 @@ class PopupManager {
         document.getElementById('copilot-toggle').className = `toggle ${this.settings.copilotEnabled ? 'active' : ''}`;
         document.getElementById('deepseek-toggle').className = `toggle ${this.settings.deepseekEnabled ? 'active' : ''}`;
         document.getElementById('qwen-toggle').className = `toggle ${this.settings.qwenEnabled ? 'active' : ''}`;
+        document.getElementById('gemini-toggle').className = `toggle ${this.settings.geminiEnabled ? 'active' : ''}`;
+        document.getElementById('aistudio-toggle').className = `toggle ${this.settings.aistudioEnabled ? 'active' : ''}`;
 
         const currentSiteEnabled =
             (this.currentSite === 'zai' && this.settings.zaiEnabled) ||
@@ -122,7 +134,9 @@ class PopupManager {
             (this.currentSite === 'claude' && this.settings.claudeEnabled) ||
             (this.currentSite === 'copilot' && this.settings.copilotEnabled) ||
             (this.currentSite === 'deepseek' && this.settings.deepseekEnabled) ||
-            (this.currentSite === 'qwen' && this.settings.qwenEnabled);
+            (this.currentSite === 'qwen' && this.settings.qwenEnabled) ||
+            (this.currentSite === 'gemini' && this.settings.geminiEnabled) ||
+            (this.currentSite === 'aistudio' && this.settings.aistudioEnabled);
         document.querySelectorAll('.action-btn').forEach(btn => {
             btn.className = `action-btn ${btn.classList.contains('secondary') ? 'secondary' : ''} ${!currentSiteEnabled ? 'disabled' : ''}`;
         });

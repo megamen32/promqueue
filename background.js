@@ -6,7 +6,9 @@ const SUPPORTED_HOSTS = [
     "claude.ai",
     "copilot.microsoft.com",
     "chat.deepseek.com", "deepseek.com",
-    "qwen.ai"
+    "qwen.ai",
+    "gemini.google.com",
+    "aistudio.google.com"
 ];
 
 function isSupportedHost(hostname) {
@@ -41,6 +43,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 else if (url.hostname.includes("copilot.microsoft.com")) site = "copilot";
                 else if (url.hostname.includes("deepseek.com")) site = "deepseek";
                 else if (url.hostname.includes("qwen.ai")) site = "qwen";
+                else if (url.hostname.includes("gemini.google.com")) site = "gemini";
+                else if (url.hostname.includes("aistudio.google.com")) site = "aistudio";
                 sendResponse({ isSupported: isSup, site, url: tabs[0].url, title: tabs[0].title });
             } else { sendResponse({ isSupported: false, site: "none" }); }
         });
