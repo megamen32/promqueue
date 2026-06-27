@@ -3,7 +3,7 @@
 
 > A powerful Chrome extension that lets you queue and bulk-add prompts across multiple AI platforms while they're still responding. Auto-sends when ready. **Now with z.ai, DeepSeek, Qwen, and more!**
 
-![PrompQueue Demo](https://lh3.googleusercontent.com/hjk1NAAsepHrhZF93KR7Ve5wOPaGihGRDXgO3Ar954w-sH1L74bH_y7Yh_3xFhi1-mM6nEVt1u01t7KuqFmRqSPA648=s1280-w1280-h800)
+![PrompQueue demo](assets/screenshot.png)
 
 ## 🌟 Features
 
@@ -37,7 +37,7 @@ Perfect for:
 ### Installation
 
 1. **Download** the extension:
-   - Clone this repository: `git clone https://github.com/[username]/promqueue.git`
+   - Clone this repository: `git clone https://github.com/megamen32/promqueue.git`
    - Or download as ZIP and extract
 
 2. **Load into Chrome**:

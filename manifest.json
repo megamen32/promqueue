@@ -3,7 +3,10 @@
   "name": "Chat Queue – z.ai, Claude, ChatGPT, DeepSeek, Qwen, Gemini & AI Studio",
   "description": "Queue and bulk add prompts while AI is responding. Auto-sends when done. Works with 8 AI chat platforms.",
   "version": "1.4.0",
-  "permissions": ["storage", "tabs"],
+  "permissions": [
+    "storage",
+    "tabs"
+  ],
   "host_permissions": [
     "https://*.space.chatglm.site/*",
     "https://z.ai/*",
@@ -43,8 +46,21 @@
         "https://gemini.google.com/*",
         "https://aistudio.google.com/*"
       ],
-      "js": ["content.js"],
-      "css": ["ui.css"],
+      "js": [
+        "providers/zai.js",
+        "providers/chatgpt.js",
+        "providers/claude.js",
+        "providers/gemini.js",
+        "providers/copilot.js",
+        "providers/deepseek.js",
+        "providers/qwen.js",
+        "providers/aistudio.js",
+        "providers/index.js",
+        "content.js"
+      ],
+      "css": [
+        "ui.css"
+      ],
       "run_at": "document_idle"
     }
   ],
@@ -63,7 +79,9 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["icons/*.png"],
+      "resources": [
+        "icons/*.png"
+      ],
       "matches": [
         "https://*.space.chatglm.site/*",
         "https://z.ai/*",
