@@ -13,7 +13,9 @@ class PopupManager {
             deepseekEnabled: true,
             qwenEnabled: true,
             geminiEnabled: true,
-            aistudioEnabled: true
+            aistudioEnabled: true,
+            settleMs: 10000,
+            hardTimeoutSec: 120
         };
         this.init();
     }
@@ -97,6 +99,21 @@ class PopupManager {
         });
         document.getElementById('toggle-panel-btn').addEventListener('click', () => this.togglePanel());
         document.getElementById('clear-queue-btn').addEventListener('click', () => this.clearQueue());
+
+        const settleInput = document.getElementById('settle-input');
+        settleInput.addEventListener('change', () => {
+            const v = parseInt(settleInput.value, 10);
+            if (isNaN(v) || v < 0) { settleInput.value = this.settings.settleMs; return; }
+            this.settings.settleMs = v;
+            this.saveSettings();
+        });
+        const hardTimeoutInput = document.getElementById('hard-timeout-input');
+        hardTimeoutInput.addEventListener('change', () => {
+            const v = parseInt(hardTimeoutInput.value, 10);
+            if (isNaN(v) || v < 10) { hardTimeoutInput.value = this.settings.hardTimeoutSec; return; }
+            this.settings.hardTimeoutSec = v;
+            this.saveSettings();
+        });
     }
 
     updateUI() {
@@ -119,6 +136,8 @@ class PopupManager {
         }
 
         document.getElementById('default-visible-toggle').className = `toggle ${this.settings.defaultVisible ? 'active' : ''}`;
+        document.getElementById('settle-input').value = this.settings.settleMs;
+        document.getElementById('hard-timeout-input').value = this.settings.hardTimeoutSec;
         document.getElementById('zai-toggle').className = `toggle ${this.settings.zaiEnabled ? 'active' : ''}`;
         document.getElementById('chatgpt-toggle').className = `toggle ${this.settings.chatgptEnabled ? 'active' : ''}`;
         document.getElementById('claude-toggle').className = `toggle ${this.settings.claudeEnabled ? 'active' : ''}`;

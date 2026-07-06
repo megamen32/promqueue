@@ -1,4 +1,4 @@
-/* Chat Queue v1.4.0 – z.ai, Claude, ChatGPT, DeepSeek, Qwen, Gemini, AI Studio & Copilot */
+/* Chat Queue v1.5.0 – z.ai, Claude, ChatGPT, DeepSeek, Qwen, Gemini, AI Studio & Copilot */
 
 const DEBUG = false;
 const log = (...args) => DEBUG && console.log("[CQ]", ...args);
@@ -11,6 +11,7 @@ const storage = {
 const genState={v:false,set(x){this.v=!!x},is(){return this.v}};
 const appState={
     queue:[],
+    itemModes:[],
     paused:false,
     panelVisible:false,
     processing:false,
@@ -25,6 +26,9 @@ const appState={
     draggedIndex: null,
     bulkTexts: [""],
     lastCleared: null,
+    generatingStartedAt: null,
+    lastGenerationStoppedAt: null,
+    settleIntervalId: null,
     settings: {
         defaultVisible: false,
         zaiEnabled: true,
@@ -34,9 +38,70 @@ const appState={
         deepseekEnabled: true,
         qwenEnabled: true,
         geminiEnabled: true,
-        aistudioEnabled: true
+        aistudioEnabled: true,
+        settleMs: 10000,
+        hardTimeoutSec: 120
     }
 };
+
+const _origGenSet = genState.set.bind(genState);
+genState.set = function(x) {
+    const prev = this.v;
+    _origGenSet(x);
+    if (prev !== this.v) {
+        if (this.v) {
+            appState.generatingStartedAt = Date.now();
+            appState.lastGenerationStoppedAt = null;
+            cancelSettle();
+        } else {
+            appState.lastGenerationStoppedAt = Date.now();
+            appState.generatingStartedAt = null;
+        }
+    }
+};
+
+function showSettleOverlay(sec) {
+    let overlay = document.getElementById('cq-settle-overlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'cq-settle-overlay';
+        overlay.style.cssText = [
+            'position:fixed', 'bottom:24px', 'right:24px',
+            'background:#5865F2', 'color:#fff',
+            'font:600 14px system-ui,sans-serif', 'padding:8px 14px',
+            'border-radius:8px', 'z-index:2147483647',
+            'box-shadow:0 4px 12px rgba(0,0,0,0.4)',
+            'transition:background .15s ease,opacity .15s ease'
+        ].join(';');
+        document.body.appendChild(overlay);
+    }
+    overlay.style.background = '#5865F2';
+    overlay.style.opacity = '1';
+    overlay.textContent = `Queue settling: ${sec}s — ESC to cancel`;
+}
+
+function cancelSettle() {
+    if (appState.settleIntervalId) { clearInterval(appState.settleIntervalId); appState.settleIntervalId = null; }
+    const overlay = document.getElementById('cq-settle-overlay');
+    if (overlay) overlay.remove();
+}
+
+function flashSettleCancelled() {
+    const overlay = document.getElementById('cq-settle-overlay');
+    if (!overlay) return;
+    overlay.textContent = '✕ cancelled';
+    overlay.style.background = '#e53e3e';
+    setTimeout(() => { if (overlay.parentNode) overlay.remove(); }, 400);
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && appState.settleIntervalId) {
+        e.preventDefault();
+        cancelSettle();
+        appState.lastGenerationStoppedAt = null;
+        flashSettleCancelled();
+    }
+});
 
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 
@@ -63,7 +128,9 @@ async function loadSettings(){
         deepseekEnabled: true,
         qwenEnabled: true,
         geminiEnabled: true,
-        aistudioEnabled: true
+        aistudioEnabled: true,
+        settleMs: 10000,
+        hardTimeoutSec: 120
     });
     appState.panelVisible = appState.settings.defaultVisible;
 
@@ -76,13 +143,23 @@ async function loadSettings(){
 
 async function load(){
     await loadSettings();
-    appState.queue=await storage.get(key(),[]);
+    const raw = await storage.get(key(), { queue: [], modes: [] });
+    if (Array.isArray(raw)) {
+        appState.queue = raw;
+        appState.itemModes = raw.map(() => 'queue');
+        await save();
+    } else {
+        appState.queue = raw.queue || [];
+        appState.itemModes = raw.modes || [];
+    }
+    while (appState.itemModes.length < appState.queue.length) appState.itemModes.push('queue');
+    while (appState.queue.length < appState.itemModes.length) appState.itemModes.pop();
     appState.paused=await storage.get(pauseKey(),false);
     render();
     updatePauseButton();
 }
 
-async function save(){await storage.set(key(),appState.queue)}
+async function save(){await storage.set(key(), { queue: appState.queue, modes: appState.itemModes })}
 async function savePause(){await storage.set(pauseKey(),appState.paused)}
 
 function updatePauseButton(){
@@ -326,13 +403,13 @@ function buildUI(){
 
     const btnClear=button("Clear","ghost",async ()=>{
         if(appState.lastCleared){
-            appState.queue=[...appState.lastCleared.queue]; appState.bulkTexts=[...appState.lastCleared.bulkTexts]; appState.lastCleared=null;
+            appState.queue=[...appState.lastCleared.queue]; appState.itemModes=[...appState.lastCleared.modes]; appState.bulkTexts=[...appState.lastCleared.bulkTexts]; appState.lastCleared=null;
             await save(); render(); updateClearBtn(); toast("Restored");
         } else {
             const hasBulk=appState.bulkTexts.some(t=>t.trim().length>0);
             if(appState.queue.length===0&&!hasBulk) return;
-            appState.lastCleared={queue:[...appState.queue],bulkTexts:[...appState.bulkTexts]};
-            appState.queue=[]; appState.bulkTexts=[""]; await save(); render();
+            appState.lastCleared={queue:[...appState.queue],modes:[...appState.itemModes],bulkTexts:[...appState.bulkTexts]};
+            appState.queue=[]; appState.itemModes=[]; appState.bulkTexts=[""]; await save(); render();
             panel.style.display="block"; appState.panelVisible=true; removeDock(); updateClearBtn(); toast("Cleared - tap Undo to restore");
         }
     });
@@ -430,7 +507,7 @@ function render(){
         row.addEventListener("dragend",()=>{row.classList.remove("dragging");document.querySelectorAll(".cq-item.drag-over").forEach(el=>el.classList.remove("drag-over"));appState.draggedIndex=null;});
         row.addEventListener("dragover",(e)=>{e.preventDefault();e.dataTransfer.dropEffect="move";const d=document.querySelector(".cq-item.dragging");if(d&&d!==row)row.classList.add("drag-over");});
         row.addEventListener("dragleave",()=>{row.classList.remove("drag-over");});
-        row.addEventListener("drop",async(e)=>{e.preventDefault();row.classList.remove("drag-over");const fi=parseInt(e.dataTransfer.getData("text/plain"));if(fi!==idx&&!isNaN(fi)){const[item]=appState.queue.splice(fi,1);appState.queue.splice(idx,0,item);if(appState.editingIndex===fi)appState.editingIndex=idx;else if(fi<appState.editingIndex&&idx>=appState.editingIndex)appState.editingIndex--;else if(fi>appState.editingIndex&&idx<=appState.editingIndex)appState.editingIndex++;await save();render();}});
+        row.addEventListener("drop",async(e)=>{e.preventDefault();row.classList.remove("drag-over");const fi=parseInt(e.dataTransfer.getData("text/plain"));if(fi!==idx&&!isNaN(fi)){const[item]=appState.queue.splice(fi,1);appState.itemModes.splice(fi,1);appState.queue.splice(idx,0,item);appState.itemModes.splice(idx,0,appState.itemModes[fi]||'queue');if(appState.editingIndex===fi)appState.editingIndex=idx;else if(fi<appState.editingIndex&&idx>=appState.editingIndex)appState.editingIndex--;else if(fi>appState.editingIndex&&idx<=appState.editingIndex)appState.editingIndex++;await save();render();}});
 
         const t=document.createElement("div");
         t.className=isShort?"cq-text single-line":"cq-text multi-line";
@@ -442,9 +519,9 @@ function render(){
         const a=document.createElement("div"); a.className="cq-actions";
         const arrows=document.createElement("div"); arrows.className="cq-arrows"; arrows.title="Drag to reorder, or click arrows";
         const upHalf=document.createElement("div"); upHalf.className="cq-arrow-up"; upHalf.innerHTML="▲"; if(idx===0)upHalf.classList.add("disabled");
-        upHalf.addEventListener("click",async(e)=>{e.stopPropagation();if(idx===0)return;[appState.queue[idx-1],appState.queue[idx]]=[appState.queue[idx],appState.queue[idx-1]];if(appState.editingIndex===idx)appState.editingIndex=idx-1;else if(appState.editingIndex===idx-1)appState.editingIndex=idx;await save();render();});
+        upHalf.addEventListener("click",async(e)=>{e.stopPropagation();if(idx===0)return;[appState.queue[idx-1],appState.queue[idx]]=[appState.queue[idx],appState.queue[idx-1]];[appState.itemModes[idx-1],appState.itemModes[idx]]=[appState.itemModes[idx],appState.itemModes[idx-1]];if(appState.editingIndex===idx)appState.editingIndex=idx-1;else if(appState.editingIndex===idx-1)appState.editingIndex=idx;await save();render();});
         const downHalf=document.createElement("div"); downHalf.className="cq-arrow-down"; downHalf.innerHTML="▼"; if(idx===appState.queue.length-1)downHalf.classList.add("disabled");
-        downHalf.addEventListener("click",async(e)=>{e.stopPropagation();if(idx===appState.queue.length-1)return;[appState.queue[idx+1],appState.queue[idx]]=[appState.queue[idx],appState.queue[idx+1]];if(appState.editingIndex===idx)appState.editingIndex=idx+1;else if(appState.editingIndex===idx+1)appState.editingIndex=idx;await save();render();});
+        downHalf.addEventListener("click",async(e)=>{e.stopPropagation();if(idx===appState.queue.length-1)return;[appState.queue[idx+1],appState.queue[idx]]=[appState.queue[idx],appState.queue[idx+1]];[appState.itemModes[idx+1],appState.itemModes[idx]]=[appState.itemModes[idx],appState.itemModes[idx+1]];if(appState.editingIndex===idx)appState.editingIndex=idx+1;else if(appState.editingIndex===idx+1)appState.editingIndex=idx;await save();render();});
         arrows.append(upHalf,downHalf);
 
         const startEdit=(initialText)=>{
@@ -459,9 +536,19 @@ function render(){
         };
         if(appState.editingIndex===idx) setTimeout(()=>startEdit(appState.editingText),0);
         const edit=button("Edit","ghost",()=>startEdit()); edit.title="Edit";
-        const del=button("X","ghost",async()=>{if(appState.editingIndex===idx){appState.editingIndex=-1;appState.editingText="";}else if(appState.editingIndex>idx)appState.editingIndex--;appState.queue.splice(idx,1);await save();render();});
+        const modeBtn=document.createElement("button");
+        const currentMode = appState.itemModes[idx] || 'queue';
+        modeBtn.className = `cq-mode cq-mode-${currentMode}`;
+        modeBtn.textContent = currentMode === 'steer' ? '⚡' : '⊙';
+        modeBtn.title = currentMode === 'steer' ? 'steer — first opportunity (click to switch to queue)' : 'queue — wait for action to end (click to switch to steer)';
+        modeBtn.addEventListener('click',async(e)=>{
+            e.stopPropagation();
+            appState.itemModes[idx] = currentMode === 'queue' ? 'steer' : 'queue';
+            await save(); render();
+        });
+        const del=button("X","ghost",async()=>{if(appState.editingIndex===idx){appState.editingIndex=-1;appState.editingText="";}else if(appState.editingIndex>idx)appState.editingIndex--;appState.queue.splice(idx,1);appState.itemModes.splice(idx,1);await save();render();});
         del.title="Remove";
-        a.append(arrows,edit,del);
+        a.append(arrows,modeBtn,edit,del);
         if(nextBadge) row.append(nextBadge,t,a); else row.append(t,a);
         body.appendChild(row);
     });
@@ -492,7 +579,7 @@ function render(){
     };
     appState.bulkTexts.forEach(t=>addRow(t));
 
-    addAllBtn=button("Add to Queue","primary",async()=>{const prompts=appState.bulkTexts.map(t=>t.trim()).filter(t=>t.length>0);if(prompts.length===0){toast("Nothing to add");return;}for(const p of prompts)appState.queue.push(p);await save();appState.bulkTexts=[""];resetUndo();render();toast(`Added ${prompts.length} prompt${prompts.length===1?"":"s"}`);});
+    addAllBtn=button("Add to Queue","primary",async()=>{const prompts=appState.bulkTexts.map(t=>t.trim()).filter(t=>t.length>0);if(prompts.length===0){toast("Nothing to add");return;}for(const p of prompts){appState.queue.push(p);appState.itemModes.push('queue');}await save();appState.bulkTexts=[""];resetUndo();render();toast(`Added ${prompts.length} prompt${prompts.length===1?"":"s"}`);});
     splitBtn=button("Split by Lines","ghost",()=>{const before=[...appState.bulkTexts];const newTexts=[];for(const t of appState.bulkTexts)t.split("\n").map(l=>l.trim()).filter(l=>l.length>0).forEach(l=>newTexts.push(l));if(newTexts.length===0)return;newTexts.push("");appState.bulkTexts=newTexts;preSplitTexts={before:before,_after:[...newTexts]};rebuildRows();if(splitUndoBtn)splitUndoBtn.style.display="block";});splitBtn.style.display="none";
     splitUndoBtn=button("Undo Split","ghost",()=>{if(!preSplitTexts)return;appState.bulkTexts=[...preSplitTexts.before];preSplitTexts=null;splitUndoBtn.style.display="none";rebuildRows();});splitUndoBtn.style.display="none";
     bulkActions.append(splitUndoBtn,splitBtn,addAllBtn);updateAddAllVisibility();
@@ -502,7 +589,13 @@ function render(){
 function enqueue(text,front=false){
     if(!text||!text.trim()) return; const trimmed=text.trim();
     if(appState.queue.includes(trimmed)){toast("Already queued");return;}
-    front?appState.queue.unshift(trimmed):appState.queue.push(trimmed);
+    if(front){
+        appState.queue.unshift(trimmed);
+        appState.itemModes.unshift('queue');
+    } else {
+        appState.queue.push(trimmed);
+        appState.itemModes.push('queue');
+    }
     resetUndo();save().then(render);
     if(!appState.panelVisible){const panel=document.getElementById("cq-panel");if(panel){panel.style.display="block";appState.panelVisible=true;removeDock();}}
 }
@@ -522,18 +615,55 @@ function setupNavigationWatcher(){
 async function maybeSendNext(force=false){
     const ad=adapter(); if(!ad) return;
     if(appState.paused) return; if(!force&&Date.now()-appState.lastSendAt<1200) return;
-    if(!force&&genState.is()) return; if(appState.queue.length===0) return; if(appState.sendInProgress) return;
+    if(appState.queue.length===0) return; if(appState.sendInProgress) return;
     if(appState.editingIndex===0){updateStatus();return;}
     if(appState.userTyping&&!force){updateStatus();setTimeout(()=>maybeSendNext(false),1000);return;}
 
+    const peekMode = appState.itemModes[0] || 'queue';
+    const settleMs = appState.settings.settleMs ?? 10000;
+    const hardTimeoutMs = (appState.settings.hardTimeoutSec ?? 120) * 1000;
+
+    if (genState.is()) {
+        const elapsed = appState.generatingStartedAt ? Date.now() - appState.generatingStartedAt : 0;
+        if (elapsed > hardTimeoutMs) {
+            log(`Hard timeout ${hardTimeoutMs}ms — forcing send`);
+            cancelSettle();
+        } else {
+            return;
+        }
+    } else if (!force && peekMode === 'queue') {
+        if (!appState.lastGenerationStoppedAt) {
+            appState.lastGenerationStoppedAt = Date.now();
+        }
+        const remaining = settleMs - (Date.now() - appState.lastGenerationStoppedAt);
+        if (remaining > 0) {
+            showSettleOverlay(Math.ceil(remaining / 1000));
+            if (!appState.settleIntervalId) {
+                appState.settleIntervalId = setInterval(() => {
+                    if (!appState.lastGenerationStoppedAt || genState.is()) { cancelSettle(); return; }
+                    const r = settleMs - (Date.now() - appState.lastGenerationStoppedAt);
+                    if (r <= 0) { cancelSettle(); return; }
+                    const o = document.getElementById('cq-settle-overlay');
+                    if (o) o.textContent = `Queue settling: ${Math.ceil(r/1000)}s — ESC to cancel`;
+                }, 250);
+            }
+            return;
+        }
+        cancelSettle();
+    } else {
+        cancelSettle();
+    }
+
     const next=appState.queue.shift();
+    appState.itemModes.shift();
     if(appState.editingIndex>0) appState.editingIndex--;
+    appState.lastGenerationStoppedAt = null;
     await save(); render();
     const hadUserInput=ad.preserveUserInput();
     let sent=false; let attempts=0; const maxAttempts=3;
     while(attempts<maxAttempts&&!sent){attempts++;log(`${ad.name}: Send attempt ${attempts}/${maxAttempts}`);if(await ad.send(next)){sent=true;toast("Sent");break;}if(attempts<maxAttempts)await delay(500);}
     if(sent){appState.lastSendAt=Date.now();appState.userTyping=false;setTimeout(()=>{if(hadUserInput)ad.restoreUserInput();},1000);}
-    else{log(`${ad.name}: Failed to send after ${maxAttempts} attempts`);toast("Failed to send - re-queued");appState.queue.unshift(next);await save();render();if(hadUserInput)ad.restoreUserInput();}
+    else{log(`${ad.name}: Failed to send after ${maxAttempts} attempts`);toast("Failed to send - re-queued");appState.queue.unshift(next);appState.itemModes.unshift(peekMode);await save();render();if(hadUserInput)ad.restoreUserInput();}
 }
 
 /* ========= Typing & Key Bindings ========= */
@@ -542,7 +672,7 @@ function bindKeys(){
     chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
         if(!isEnabledForCurrentSite()){sendResponse({status:"disabled"});return true;}
         if(msg?.type==="cq-toggle"){const p=document.getElementById("cq-panel");if(!p){sendResponse({status:"panel_not_found"});return true;}if(!appState.panelVisible){p.style.display="block";appState.panelVisible=true;removeDock();}else{p.style.display="none";appState.panelVisible=false;showDock();}sendResponse({status:"toggled",visible:appState.panelVisible});return true;}
-        if(msg?.type==="cq-clear-queue"){appState.lastCleared={queue:[...appState.queue],bulkTexts:[...appState.bulkTexts]};appState.queue=[];appState.bulkTexts=[""];save().then(()=>{render();updateClearBtn();toast("Queue cleared");sendResponse({status:"cleared"});});return true;}
+        if(msg?.type==="cq-clear-queue"){appState.lastCleared={queue:[...appState.queue],modes:[...appState.itemModes],bulkTexts:[...appState.bulkTexts]};appState.queue=[];appState.itemModes=[];appState.bulkTexts=[""];save().then(()=>{render();updateClearBtn();toast("Queue cleared");sendResponse({status:"cleared"});});return true;}
         return true;
     });
 
@@ -571,7 +701,7 @@ function startLoop(){
         const ad=adapter(); if(!ad) return;
         if(!isEnabledForCurrentSite()) return;
         ensureUIExists(); updateStatus(); updateQueueBtn(); updateClearBtn();
-        if(!appState.paused&&!genState.is()&&appState.queue.length>0&&!appState.sendInProgress) await maybeSendNext(false);
+        if(!appState.paused&&appState.queue.length>0&&!appState.sendInProgress) await maybeSendNext(false);
     },500);
 }
 
@@ -580,15 +710,15 @@ function startLoop(){
     const ad=adapter(); if(!ad) return;
     await loadSettings();
     if(!isEnabledForCurrentSite()){ log("Chat Queue disabled for this site"); return; }
-    log(`Chat Queue v1.4.0 initializing for ${ad.name}`);
+    log(`Chat Queue v1.5.0 initializing for ${ad.name}`);
     buildUI(); await load();
     setupSettingsListener(); setupNavigationWatcher();
     ad.watch(); bindKeys(); startLoop();
 
     window.chatQueueDebug={
-        forceReset:()=>{genState.set(false);appState.userTyping=false;appState.sendInProgress=false;updateStatus();log("State reset");},
-        getState:()=>({generating:genState.is(),userTyping:appState.userTyping,sendInProgress:appState.sendInProgress,paused:appState.paused,queueLength:appState.queue.length,site:ad.name}),
-        clearQueue:async()=>{appState.queue=[];await save();render();}
+        forceReset:()=>{genState.set(false);appState.userTyping=false;appState.sendInProgress=false;appState.lastGenerationStoppedAt=null;cancelSettle();updateStatus();log("State reset");},
+        getState:()=>({generating:genState.is(),userTyping:appState.userTyping,sendInProgress:appState.sendInProgress,paused:appState.paused,queueLength:appState.queue.length,site:ad.name,settling:!!appState.settleIntervalId,firstItemMode:appState.itemModes[0]||'queue'}),
+        clearQueue:async()=>{appState.queue=[];appState.itemModes=[];await save();render();}
     };
     setTimeout(()=>{render();updateStatus();},1000);
 })();

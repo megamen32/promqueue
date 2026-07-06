@@ -93,6 +93,11 @@
 .cq-item:hover .cq-actions button{opacity:1}
 .cq-item .cq-actions button:hover{background:var(--cq-accent);color:#0d1117;border-color:var(--cq-accent)}
 
+.cq-mode{font-size:13px;min-width:26px;font-weight:700;line-height:1}
+.cq-mode-queue{color:#5865F2;opacity:0.85}
+.cq-mode-steer{color:#f0a020;opacity:1}
+.cq-mode:hover{transform:scale(1.15);transition:transform .1s ease}
+
 /* Combined up/down arrows */
 .cq-arrows{
     display:flex;flex-direction:column;width:22px;height:24px;

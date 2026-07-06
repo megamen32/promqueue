@@ -28,6 +28,9 @@
         .keybind-hint { background: #0f141b; border: 1px solid #1f2a36; border-radius: 5px; padding: 6px; font-size: 10px; color: #9db2c7; text-align: center; line-height: 1.4; }
         .keybind-hint code { background: #1f2a36; padding: 1px 3px; border-radius: 2px; font-family: monospace; color: #e6edf3; font-size: 9px; }
         .keybind-hint .shortcut-title { color: #e6edf3; font-weight: 500; margin-bottom: 3px; font-size: 10px; }
+        .num-input { background: #0f141b; border: 1px solid #1f2a36; border-radius: 4px; color: #e6edf3; font-size: 12px; padding: 4px 6px; width: 70px; text-align: right; font-family: monospace; }
+        .num-input:focus { outline: none; border-color: #5865F2; }
+        .setting-hint { font-size: 10px; color: #6c7d8e; margin-top: 4px; line-height: 1.4; }
     </style>
 </head>
 <body>
@@ -58,6 +61,19 @@
                 <span class="setting-label">Show by Default</span>
                 <button class="toggle" id="default-visible-toggle"></button>
             </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">Queue Behavior</div>
+            <div class="setting-row">
+                <span class="setting-label">Settle (ms)</span>
+                <input type="number" id="settle-input" class="num-input" min="0" max="60000" step="500" value="10000">
+            </div>
+            <div class="setting-row">
+                <span class="setting-label">Hard timeout (s)</span>
+                <input type="number" id="hard-timeout-input" class="num-input" min="10" max="600" step="10" value="120">
+            </div>
+            <div class="setting-hint">After AI stops: waits Settle ms before sending queue item (resets if AI starts again). Hard timeout forces send if AI is stuck.</div>
         </div>
 
         <div class="section">

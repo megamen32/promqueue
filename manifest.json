@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Chat Queue – z.ai, Claude, ChatGPT, DeepSeek, Qwen, Gemini & AI Studio",
   "description": "Queue and bulk add prompts while AI is responding. Auto-sends when done. Works with 8 AI chat platforms.",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "permissions": [
     "storage",
     "tabs"
